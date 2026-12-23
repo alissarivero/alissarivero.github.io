@@ -1,50 +1,118 @@
 ---
-/* Minimal, no client JS for paths. Paused via html.butterflies-paused when drawer is open. */
+/* Minimal path motion. Paused via html.butterflies-paused when drawer is open.
+   A tiny on-load script parks each sprite just off-screen (left vs right) so they fly in. */
 const {
-  delay = 0,          // seconds (used when randomStart is false)
   duration = 18,      // seconds
   size = 56,          // px
   extraClass = "",    // "path-wander" | "path-from-br" | "" (default path)
-  randomStart = true, // randomize start along on-screen portions of the path
 } = Astro.props;
-
-// Paths begin off-screen (so later loops can exit/re-enter). Starting at 0%
-// or a random point along the full loop often leaves the sprite invisible
-// until it flies in. Seed on-screen fractions instead.
-const ON_SCREEN_START = {
-  "path-wander": [0.08, 0.14],
-  "path-from-br": [0.24, 0.30],
-  "": [0.12, 0.20],
-};
-
-const [minFrac, maxFrac] = ON_SCREEN_START[extraClass] ?? ON_SCREEN_START[""];
-const startFrac = randomStart
-  ? minFrac + Math.random() * (maxFrac - minFrac)
-  : Math.min(1, Math.max(0, delay / duration));
-const computedDelay = -(startFrac * duration);
-const startPct = `${(startFrac * 100).toFixed(2)}%`;
 ---
 
 <div
   class={`butterfly-fly ${extraClass}`}
-  style={`--dur:${duration}s; --delay:${computedDelay}s; --start:${startPct}; --size:${size}px;`}
+  style={`--dur:${duration}s; --delay:0s; --start:0%; --size:${size}px;`}
 >
   <img src="/butterfly.png" alt="" aria-hidden="true" width="56" height="56" decoding="sync" fetchpriority="high" />
 </div>
 
-<style>
-  .butterfly-fly {
-    position: fixed;              /* floats over everything */
-    inset: 0;                     /* flight path uses viewport coords */
-    width: var(--size);
-    height: var(--size);
-    pointer-events: none;         /* don't block clicks */
-    z-index: 20;                  /* below drawer (z-50) and mobile header (z-40) */
-    offset-rotate: auto 90deg;    /* orient along the path */
-    offset-distance: var(--start); /* visible on first paint, before animation */
+<script>
+  const OFFSCREEN_PAD = 56; // px just past the edge
+
+  function reducedMotion() {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
-  /* Subtle flap + drift for natural motion (sprite-only) */
+  function durationSeconds(el) {
+    const n = parseFloat(getComputedStyle(el).getPropertyValue("--dur").trim());
+    return Number.isFinite(n) && n > 0 ? n : 18;
+  }
+
+  function setDistance(el, pct) {
+    el.style.offsetDistance = `${pct}%`;
+    el.style.setProperty("--start", `${pct}%`);
+  }
+
+  function extraOff(r, side, vw) {
+    return side === "left" ? -r.right : r.left - vw;
+  }
+
+  /** Path % where the sprite sits ~56px past the left or right edge. */
+  function justOffscreenPct(el, side) {
+    const vw = window.innerWidth;
+    el.style.animation = "none";
+    setDistance(el, 0);
+
+    let lo = 0;
+    let hi = 45;
+    for (let i = 0; i < 18; i++) {
+      const mid = (lo + hi) / 2;
+      setDistance(el, mid);
+      if (extraOff(el.getBoundingClientRect(), side, vw) > 0) lo = mid;
+      else hi = mid;
+    }
+
+    let start = lo;
+    for (let t = lo; t >= 0; t -= 0.15) {
+      setDistance(el, t);
+      start = t;
+      if (extraOff(el.getBoundingClientRect(), side, vw) >= OFFSCREEN_PAD) break;
+    }
+    return Math.max(0, start);
+  }
+
+  function onscreenFallback(el, side) {
+    const targetX = side === "left" ? window.innerWidth * 0.18 : window.innerWidth * 0.72;
+    let best = 12;
+    let bestDist = Infinity;
+    el.style.animation = "none";
+    for (let t = 2; t <= 40; t += 1) {
+      setDistance(el, t);
+      const r = el.getBoundingClientRect();
+      const cx = r.left + r.width / 2;
+      const dist = Math.abs(cx - targetX);
+      if (r.top > 0 && r.bottom < window.innerHeight && dist < bestDist) {
+        bestDist = dist;
+        best = t;
+      }
+    }
+    return best;
+  }
+
+  function seedButterfly(el) {
+    const side = el.classList.contains("path-from-br") ? "right" : "left";
+    const dur = durationSeconds(el);
+    const start = reducedMotion() ? onscreenFallback(el, side) : justOffscreenPct(el, side);
+    setDistance(el, start);
+    el.style.setProperty("--delay", `${-(start / 100) * dur}s`);
+    el.style.animation = "";
+    el.classList.add("is-seeded");
+  }
+
+  function seedAll() {
+    document.querySelectorAll(".butterfly-fly").forEach(seedButterfly);
+  }
+
+  document.addEventListener("astro:page-load", seedAll);
+  queueMicrotask(seedAll);
+</script>
+
+<style>
+  .butterfly-fly {
+    position: fixed;
+    inset: 0;
+    width: var(--size);
+    height: var(--size);
+    pointer-events: none;
+    z-index: 20;
+    offset-rotate: auto 90deg;
+    offset-distance: var(--start);
+    opacity: 0;
+  }
+
+  .butterfly-fly.is-seeded {
+    opacity: 1;
+  }
+
   .butterfly-fly img {
     display: block;
     width: 100%;
@@ -55,9 +123,6 @@ const startPct = `${(startFrac * 100).toFixed(2)}%`;
       drift 6s ease-in-out infinite;
   }
 
-  /* ===== Default route (no extraClass) =====
-     Continuous loop; path overshoots right/top/left so it exits & re-enters.
-     Large coords ensure it reaches beyond very wide screens. */
   .butterfly-fly:not(.path-wander):not(.path-from-br) {
     offset-path: path(
       "M -180  90
@@ -66,15 +131,12 @@ const startPct = `${(startFrac * 100).toFixed(2)}%`;
        C 1680 260, 1120 420,  460  60
        S  -220 -140,  -260 120"
     );
-    animation: roam var(--dur) linear var(--delay) infinite; /* no alternate */
+    animation: roam var(--dur) linear var(--delay) infinite;
   }
 
-  /* ===== Roaming paths that exit & re-enter =====
-     - Large coordinates push the sprite off-screen before looping.
-     - Animation does NOT alternate: it continuously loops 0% -> 100%. */
   .butterfly-fly.path-wander {
     offset-path: path(
-      "M  -220  840
+      "M  -80  520
        C   140  700,  520 520,  940 560
        S  1600 420,  2260 -120
        C  1740   20, 1300 200,  780 160
@@ -85,11 +147,12 @@ const startPct = `${(startFrac * 100).toFixed(2)}%`;
     animation: roam var(--dur) linear var(--delay) infinite;
   }
 
-  /* Starts near bottom-right; also leaves & re-enters from other sides */
+  /* Enters from the right; path starts far enough out for ultrawide screens. */
   .butterfly-fly.path-from-br {
     offset-path: path(
-      "M  2180  980
-       C  1720  900, 1280 740,  980 660
+      "M  4000  640
+       C  2200  640, 1600 650, 1380 660
+       C  1260  680, 1100 700,  980 660
        S   360  520,  -240  460
        C    80  360,  520 240,  980 260
        S  1580  320,  2140   80
@@ -103,7 +166,6 @@ const startPct = `${(startFrac * 100).toFixed(2)}%`;
     to { offset-distance: 100%; }
   }
 
-  /* Natural motion overlays */
   @keyframes flap {
     0%, 100% { transform: rotate(-2deg) scale(1.00); }
     50%      { transform: rotate( 2deg) scale(1.04); }
@@ -116,12 +178,11 @@ const startPct = `${(startFrac * 100).toFixed(2)}%`;
     100% { filter: drop-shadow(0 1px 0.8px rgba(0,0,0,.25)); transform: translateY( 0px) rotate(0deg); }
   }
 
-  /* Mobile: smaller sprite; paths still go off-screen */
   @media (max-width: 640px) {
     .butterfly-fly { width: calc(var(--size) * 0.85); height: calc(var(--size) * 0.85); }
     .butterfly-fly.path-wander {
       offset-path: path(
-        "M -80 520
+        "M -56 420
          C  80 420, 220 300, 360 340
          S 540 180,  820 -80
          C 620  20, 420 140, 260 120
@@ -132,8 +193,8 @@ const startPct = `${(startFrac * 100).toFixed(2)}%`;
     }
     .butterfly-fly.path-from-br {
       offset-path: path(
-        "M  920  660
-         C  720  580, 520 440, 360 380
+        "M  720  420
+         C  560  480, 520 440, 360 380
          S  140  300,  -60 240
          C  100  180, 260 140, 420 160
          S  640  220,  880 120
@@ -142,7 +203,6 @@ const startPct = `${(startFrac * 100).toFixed(2)}%`;
     }
   }
 
-  /* Pause flight while mobile sidebar is open */
   :global(html.butterflies-paused) .butterfly-fly,
   :global(html.butterflies-paused) .butterfly-fly img {
     animation-play-state: paused !important;
@@ -151,7 +211,6 @@ const startPct = `${(startFrac * 100).toFixed(2)}%`;
     visibility: hidden;
   }
 
-  /* Respect reduced-motion preference */
   @media (prefers-reduced-motion: reduce) {
     .butterfly-fly, .butterfly-fly img { animation: none !important; }
   }

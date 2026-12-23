@@ -50,10 +50,10 @@ const isHome = Astro.url.pathname === "/";
 
     {isHome && (
       <>
-        <!-- #1: wide roaming path (exits & re-enters) -->
+        <!-- #1: flies in from the left, then roams -->
         <Butterfly duration={46} size={56} extraClass="path-wander" />
 
-        <!-- #2: path seeded near bottom-right (also exits & re-enters) -->
+        <!-- #2: flies in from the right, then roams -->
         <Butterfly duration={42} size={52} extraClass="path-from-br" />
       </>
     )}
