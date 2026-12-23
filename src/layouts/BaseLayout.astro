@@ -25,6 +25,7 @@ const isHome = Astro.url.pathname === "/";
 <html lang="en" data-theme="business">
   <head>
     <BaseHead title={title} description={description} image={image} ogType={ogType} />
+    {isHome && <link rel="preload" as="image" href="/butterfly.png" fetchpriority="high" />}
     {TRANSITION_API && <ViewTransitions />}
   </head>
 
