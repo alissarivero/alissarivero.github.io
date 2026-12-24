@@ -103,7 +103,8 @@ const {
     width: var(--size);
     height: var(--size);
     pointer-events: none;
-    z-index: 20;
+    z-index: 60; /* above sidebar (z-50) and mobile header (z-40) so they don't vanish under chrome */
+    overflow: visible;
     offset-rotate: auto 90deg;
     offset-distance: var(--start);
     opacity: 0;
@@ -142,7 +143,7 @@ const {
        C  1740   20, 1300 200,  780 160
        S   100   60,  -260  200
        C    60  360,  420 540,  960 620
-       S  1620 820,  2140  960"
+       S  1900 1000, 2800 1400"
     );
     animation: roam var(--dur) linear var(--delay) infinite;
   }
@@ -155,8 +156,8 @@ const {
        C  1260  680, 1100 700,  980 660
        S   360  520,  -240  460
        C    80  360,  520 240,  980 260
-       S  1580  320,  2140   80
-       C  1800  320, 1320  700, 2200 1100"
+       S  1580  320,  2400  -80
+       C  2800  200, 3200  800, 3800 1500"
     );
     animation: roam var(--dur) linear var(--delay) infinite;
   }
@@ -188,7 +189,7 @@ const {
          C 620  20, 420 140, 260 120
          S  20  40, -100 180
          C  80 260, 220 380, 420 420
-         S 700 560,  860 640"
+         S 780 640,  1100 900"
       );
     }
     .butterfly-fly.path-from-br {
@@ -197,8 +198,8 @@ const {
          C  560  480, 520 440, 360 380
          S  140  300,  -60 240
          C  100  180, 260 140, 420 160
-         S  640  220,  880 120
-         C  760  260, 620 440, 960 700"
+         S  640  220,  980 -40
+         C  1100  200, 1200 500, 1300 900"
       );
     }
   }
