@@ -26,12 +26,16 @@ const images = [
 </div>
 </div>
   <section class="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 p-4">
-  {images.map((img) => (
+  {images.map((img, index) => (
     <div class="w-full aspect-square relative group overflow-hidden rounded-full shadow-md">
       <img
         src={img.src}
         alt={img.caption}
-        loading="lazy"
+        width="720"
+        height="720"
+        loading="eager"
+        decoding="async"
+        fetchpriority={index < 4 ? "high" : "low"}
         class="w-full h-full object-cover rounded-full transition duration-300 ease-in-out group-hover:opacity-60"
       />
       <div

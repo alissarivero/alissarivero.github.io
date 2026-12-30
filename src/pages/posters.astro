@@ -3,12 +3,12 @@ import BaseLayout from "../layouts/BaseLayout.astro";
 
 const posters = [
   {
-    src: `${import.meta.env.BASE_URL}posters/poster1.png`,
+    src: `${import.meta.env.BASE_URL}posters/poster1.webp`,
     alt: "Dyad/Triad",
     title: "Cognitive Development Society (2026)",
   },
   {
-    src: `${import.meta.env.BASE_URL}posters/poster2.png`,
+    src: `${import.meta.env.BASE_URL}posters/poster2.webp`,
     alt: "CREATE",
     title: "NC Cognition Conference (2026)",
   },
@@ -34,8 +34,12 @@ const posters = [
               <img
                 src={poster.src}
                 alt={poster.alt}
+                width="2800"
+                height="2100"
                 class="max-h-[80vh] w-auto max-w-[96%] object-contain rounded-xl shadow-2xl"
-                loading={index === 0 ? "eager" : "lazy"}
+                loading="eager"
+                decoding={index === 0 ? "sync" : "async"}
+                fetchpriority={index === 0 ? "high" : "low"}
               />
 
               {poster.title && (

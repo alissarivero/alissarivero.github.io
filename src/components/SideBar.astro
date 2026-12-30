@@ -1,6 +1,5 @@
 ---
 import SideBarFooter from "./SideBarFooter.astro";
-import { Image } from "astro:assets";
 import SideBarMenu from "./SideBarMenu.astro";
 const { sideBarActiveItemID } = Astro.props;
 ---
@@ -22,26 +21,24 @@ const { sideBarActiveItemID } = Astro.props;
       <a href="/" class="block touch-manipulation">
         <div class="avatar transition ease-in-out md:hover:scale-[103%] block m-auto">
           <div class="group relative w-[11rem] md:w-[16rem] aspect-square overflow-hidden mask mask-circle">
-            <!-- Default image (smaller decode size on phones) -->
-            <Image
+            <img
               class="absolute inset-0 h-full w-full object-cover md:transition-opacity md:duration-300 md:group-hover:opacity-0"
-              format="webp"
-              width={320}
-              height={320}
               src="/profile.webp"
               alt="Profile image"
+              width="586"
+              height="640"
               loading="eager"
-              decoding="async"
+              decoding="sync"
+              fetchpriority="high"
             />
 
-            <!-- Hover image: desktop only — avoids loading a 2.4MB asset on mobile -->
-            <Image
+            <!-- Hover image: desktop only -->
+            <img
               class="absolute inset-0 hidden md:block h-full w-full object-cover opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-              format="webp"
-              width={320}
-              height={320}
               src="/baby-swing.webp"
               alt="Baby Pic"
+              width="640"
+              height="626"
               loading="lazy"
               decoding="async"
             />

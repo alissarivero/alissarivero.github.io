@@ -18,14 +18,41 @@ const {
 } = Astro.props;
 
 // Only show butterflies on the home page
-const isHome = Astro.url.pathname === "/";
+const pathname = Astro.url.pathname;
+const isHome = pathname === "/";
+const isTalks = pathname.startsWith("/talks");
+const isPosters = pathname.startsWith("/posters");
+const isArt = pathname.startsWith("/art-gallery");
+const isCV = pathname === "/cv" || pathname.startsWith("/cv/");
 ---
 
 <!doctype html>
 <html lang="en" data-theme="business">
   <head>
     <BaseHead title={title} description={description} image={image} ogType={ogType} />
-    {isHome && <link rel="preload" as="image" href="/butterfly.png" fetchpriority="high" />}
+    {isHome && (
+      <>
+        <link rel="preload" as="image" href="/name_draw.webp" fetchpriority="high" />
+        <link rel="preload" as="image" href="/grass_draw.webp" />
+        <link rel="preload" as="image" href="/butterfly.png" fetchpriority="high" />
+      </>
+    )}
+    {isTalks && (
+      <>
+        <link rel="preload" as="image" href="/CDS-blitz.webp" fetchpriority="high" />
+        <link rel="preload" as="image" href="/testing.webp" fetchpriority="high" />
+        <link rel="preload" as="image" href="/CDS-explore.webp" fetchpriority="high" />
+        <link rel="preload" as="image" href="/prosociality.webp" />
+      </>
+    )}
+    {isPosters && <link rel="preload" as="image" href="/posters/poster1.webp" fetchpriority="high" />}
+    {isArt && <link rel="preload" as="image" href="/art.webp" fetchpriority="high" />}
+    {isCV && (
+      <>
+        <link rel="preload" as="image" href="/baby.webp" />
+        <link rel="preload" as="image" href="/child.webp" />
+      </>
+    )}
     {TRANSITION_API && <ViewTransitions />}
   </head>
 

@@ -17,6 +17,8 @@ const tag_url = url.split("/").slice(0, -1).join("/") + "/tag";
             height={422}
             format="webp"
             alt={title}
+            loading="eager"
+            decoding="async"
             class="max-w-full md:max-w-[13rem] rounded-lg"
           />
         )
