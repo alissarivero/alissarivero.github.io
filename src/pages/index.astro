@@ -10,12 +10,10 @@ const last_posts = posts.slice(0, 3);
 
 const websites = [
   {
-    name: "Mind & Culture Lab",
+    name: "Datapage for the Mind & Culture Lab",
     href: "https://mindandculturelab.github.io/",
-    previews: [
-      { title: "Explore our data", href: "https://mindandculturelab.github.io/data/", preview: "https://mindandculturelab.github.io/data/" },
-      { title: "Experience our tasks in 3D", href: "https://mindandculturelab.github.io/tasks/", preview: "https://mindandculturelab.github.io/tasks/#task-simulation" },
-    ],
+    preview: "https://mindandculturelab.github.io/",
+    crop: { x: 72, y: 258, width: 1136, height: 458 },
   },
 ];
 ---
@@ -73,32 +71,40 @@ const websites = [
 
   <section class="websites-panel" aria-labelledby="websites-title">
     <h2 id="websites-title">Websites I've built</h2>
-    {websites.map((site) => (
-      <article class="website-entry">
-        <h3>
-          <a href={site.href} target="_blank" rel="noopener noreferrer">{site.name}</a>
-        </h3>
-        <div class="preview-grid">
-          {site.previews.map((preview) => (
-            <div class="preview-card">
-              <a class="preview-title" href={preview.href} target="_blank" rel="noopener noreferrer">{preview.title}</a>
-              <div class="site-preview">
-                <iframe
-                  data-src={preview.preview}
-                  title={`${preview.title} preview`}
-                  tabindex="-1"
-                  loading="lazy"
-                ></iframe>
-              </div>
+    <div class="website-list">
+      {websites.map((site) => (
+        <article class="website-entry">
+          <a class="website-card" href={site.href} target="_blank" rel="noopener noreferrer">
+            <div class="website-meta">
+              <h3>
+                {site.name}
+                <span class="website-arrow" aria-hidden="true">→</span>
+              </h3>
             </div>
-          ))}
-        </div>
-      </article>
-    ))}
+            <div
+              class="site-preview"
+              data-crop-x={site.crop.x}
+              data-crop-y={site.crop.y}
+              data-crop-width={site.crop.width}
+              data-crop-height={site.crop.height}
+            >
+              <iframe
+                data-src={site.preview}
+                title={`${site.name} preview`}
+                tabindex="-1"
+                loading="lazy"
+              ></iframe>
+            </div>
+          </a>
+        </article>
+      ))}
+    </div>
   </section>
 </BaseLayout>
 
 <script>
+  const PREVIEW_WIDTH = 1280;
+
   function loadSitePreviews() {
     const frames = document.querySelectorAll<HTMLIFrameElement>(".site-preview iframe[data-src]");
     if (!frames.length) return;
@@ -130,7 +136,18 @@ const websites = [
     document.querySelectorAll<HTMLElement>(".site-preview").forEach((frame) => {
       const iframe = frame.querySelector("iframe");
       if (!iframe) return;
-      const scale = frame.clientWidth / 1280;
+
+      const cropX = Number(frame.dataset.cropX || 0);
+      const cropY = Number(frame.dataset.cropY || 0);
+      const cropWidth = Number(frame.dataset.cropWidth || PREVIEW_WIDTH);
+      const cropHeight = Number(frame.dataset.cropHeight || 480);
+      const scale = frame.clientWidth / cropWidth;
+
+      frame.style.height = `${cropHeight * scale}px`;
+      iframe.style.width = `${PREVIEW_WIDTH}px`;
+      iframe.style.height = `${cropY + cropHeight + 80}px`;
+      iframe.style.left = `${-cropX * scale}px`;
+      iframe.style.top = `${-cropY * scale}px`;
       iframe.style.transform = `scale(${scale})`;
     });
   }
@@ -151,60 +168,43 @@ const websites = [
 
   .websites-panel {
     margin: 0 -1.5rem -3rem;
-    padding: 2.5rem 1.5rem 3rem;
+    padding: 2.75rem 0 3.25rem;
     background: #fff;
     color: #1c1c1c;
   }
 
   .websites-panel h2 {
-    margin: 0 0 1.25rem;
-    font-size: 1.75rem;
+    margin: 0 1.5rem 1.35rem;
+    font-size: 1.65rem;
+    font-weight: 650;
+    letter-spacing: -0.03em;
     line-height: 1.2;
     color: #1c1c1c;
   }
 
-  .website-entry h3 {
-    margin: 0 0 1rem;
-    font-size: 1.2rem;
-    color: #1c1c1c;
-  }
-
-  .website-entry a {
-    color: inherit;
-    text-decoration: none;
-  }
-
-  .website-entry h3 a:hover,
-  .preview-title:hover {
-    text-decoration: underline;
-  }
-
-  .preview-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1.25rem;
-  }
-
-  .preview-card {
+  .website-list {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
-    min-width: 0;
-    color: inherit;
+    gap: 2.25rem;
   }
 
-  .preview-title {
-    font-weight: 650;
+  .website-entry,
+  .website-card {
+    display: block;
+    width: 100%;
+  }
+
+  .website-card {
+    color: inherit;
+    text-decoration: none;
   }
 
   .site-preview {
     position: relative;
     display: block;
-    height: 420px;
+    width: 100%;
     overflow: hidden;
-    border: 1px solid #e4e0d8;
-    border-radius: 14px;
-    background: #f7f4ee;
+    background: #faf8f4;
   }
 
   .site-preview iframe {
@@ -212,21 +212,50 @@ const websites = [
     top: 0;
     left: 0;
     width: 1280px;
-    height: 860px;
+    height: 820px;
     border: 0;
-    transform: scale(0.42);
+    transform: scale(0.7);
     transform-origin: top left;
     pointer-events: none;
-    background: #fff;
+    background: #faf8f4;
+  }
+
+  .website-meta {
+    padding: 0 1.5rem 0.95rem;
+  }
+
+  .website-entry h3 {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    margin: 0;
+    font-size: 1.08rem;
+    font-weight: 650;
+    letter-spacing: -0.02em;
+    color: #1c1c1c;
+  }
+
+  .website-arrow {
+    font-weight: 500;
+    color: #5f675f;
+  }
+
+  .website-card:hover h3,
+  .website-card:hover .website-arrow {
+    color: #2f4a3a;
   }
 
   @media (max-width: 800px) {
-    .preview-grid {
-      grid-template-columns: 1fr;
+    .websites-panel h2,
+    .website-meta {
+      margin-left: 1.15rem;
+      margin-right: 1.15rem;
+      padding-left: 0;
+      padding-right: 0;
     }
 
-    .site-preview {
-      height: 360px;
+    .website-meta {
+      padding-bottom: 0.85rem;
     }
   }
 </style>
