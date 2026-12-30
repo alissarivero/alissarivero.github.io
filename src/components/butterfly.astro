@@ -1,113 +1,219 @@
 ---
-/* Minimal path motion. Paused via html.butterflies-paused when drawer is open.
-   A tiny on-load script parks each sprite just off-screen (left vs right) so they fly in. */
+/* Steered flight. Paused via html.butterflies-paused when the drawer is open. */
 const {
-  duration = 18,      // seconds
+  duration = 18,      // unused; kept so existing callers still type-check
   size = 56,          // px
-  extraClass = "",    // "path-wander" | "path-from-br" | "" (default path)
+  extraClass = "",    // "path-from-br" starts from the right; anything else starts from the left
 } = Astro.props;
 ---
 
 <div
   class={`butterfly-fly ${extraClass}`}
-  style={`--dur:${duration}s; --delay:0s; --start:0%; --size:${size}px;`}
+  style={`--size:${size}px; --flap:${extraClass === "path-from-br" ? "0.62s" : "0.52s"};`}
 >
   <img src="/butterfly.png" alt="" aria-hidden="true" width="56" height="56" decoding="sync" fetchpriority="high" />
 </div>
 
 <script>
-  const OFFSCREEN_PAD = 56; // px just past the edge
+  const EDGES = ["left", "right", "top", "bottom"];
+
+  let raf = 0;
+  let bugs = [];
+  let lastTs = 0;
 
   function reducedMotion() {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
 
-  function durationSeconds(el) {
-    const n = parseFloat(getComputedStyle(el).getPropertyValue("--dur").trim());
-    return Number.isFinite(n) && n > 0 ? n : 18;
+  function wrapAngle(a) {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
   }
 
-  function setDistance(el, pct) {
-    el.style.offsetDistance = `${pct}%`;
-    el.style.setProperty("--start", `${pct}%`);
+  function turnToward(heading, target, maxStep) {
+    const delta = wrapAngle(target - heading);
+    if (delta > maxStep) return heading + maxStep;
+    if (delta < -maxStep) return heading - maxStep;
+    return heading + delta;
   }
 
-  function extraOff(r, side, vw) {
-    return side === "left" ? -r.right : r.left - vw;
-  }
-
-  /** Path % where the sprite sits ~56px past the left or right edge. */
-  function justOffscreenPct(el, side) {
+  function placeOff(edge, size) {
     const vw = window.innerWidth;
-    el.style.animation = "none";
-    setDistance(el, 0);
-
-    let lo = 0;
-    let hi = 45;
-    for (let i = 0; i < 18; i++) {
-      const mid = (lo + hi) / 2;
-      setDistance(el, mid);
-      if (extraOff(el.getBoundingClientRect(), side, vw) > 0) lo = mid;
-      else hi = mid;
-    }
-
-    let start = lo;
-    for (let t = lo; t >= 0; t -= 0.15) {
-      setDistance(el, t);
-      start = t;
-      if (extraOff(el.getBoundingClientRect(), side, vw) >= OFFSCREEN_PAD) break;
-    }
-    return Math.max(0, start);
+    const vh = window.innerHeight;
+    const pad = size + 28;
+    const along = 0.22 + Math.random() * 0.56;
+    if (edge === "left") return { x: -pad, y: vh * along, heading: (Math.random() - 0.5) * 0.5 };
+    if (edge === "right") return { x: vw + pad, y: vh * along, heading: Math.PI + (Math.random() - 0.5) * 0.5 };
+    if (edge === "top") return { x: vw * along, y: -pad, heading: Math.PI / 2 + (Math.random() - 0.5) * 0.5 };
+    return { x: vw * along, y: vh + pad, heading: -Math.PI / 2 + (Math.random() - 0.5) * 0.5 };
   }
 
-  function onscreenFallback(el, side) {
-    const targetX = side === "left" ? window.innerWidth * 0.18 : window.innerWidth * 0.72;
-    let best = 12;
-    let bestDist = Infinity;
-    el.style.animation = "none";
-    for (let t = 2; t <= 40; t += 1) {
-      setDistance(el, t);
-      const r = el.getBoundingClientRect();
-      const cx = r.left + r.width / 2;
-      const dist = Math.abs(cx - targetX);
-      if (r.top > 0 && r.bottom < window.innerHeight && dist < bestDist) {
-        bestDist = dist;
-        best = t;
+  function fullyOff(b) {
+    const m = b.size * 0.55;
+    return b.x < -m || b.x > window.innerWidth + m || b.y < -m || b.y > window.innerHeight + m;
+  }
+
+  function wellInside(b) {
+    const inset = Math.min(90, window.innerWidth * 0.18, window.innerHeight * 0.18);
+    return b.x > inset && b.x < window.innerWidth - inset && b.y > inset && b.y < window.innerHeight - inset;
+  }
+
+  function exitPoint(edge, b) {
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const pad = b.size + 40;
+    if (edge === "left") return { x: -pad, y: Math.min(vh - 40, Math.max(40, b.y)) };
+    if (edge === "right") return { x: vw + pad, y: Math.min(vh - 40, Math.max(40, b.y)) };
+    if (edge === "top") return { x: Math.min(vw - 40, Math.max(40, b.x)), y: -pad };
+    return { x: Math.min(vw - 40, Math.max(40, b.x)), y: vh + pad };
+  }
+
+  function paint(b) {
+    const bob = Math.sin(b.age * 2.1 + b.phase) * 4;
+    // The sprite faces up, so add a quarter turn to match the heading.
+    b.el.style.transform = `translate3d(${b.x}px, ${b.y + bob}px, 0) translate(-50%, -50%) rotate(${b.heading + Math.PI / 2}rad)`;
+    b.el.classList.toggle("is-seeded", b.mode !== "away");
+  }
+
+  function step(b, dt) {
+    b.age += dt;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+
+    if (b.mode === "away") {
+      b.wait -= dt;
+      if (b.wait <= 0) {
+        const edge = EDGES[Math.floor(Math.random() * EDGES.length)];
+        const placed = placeOff(edge, b.size);
+        b.x = placed.x;
+        b.y = placed.y;
+        b.heading = placed.heading;
+        b.mode = "enter";
+      }
+      paint(b);
+      return;
+    }
+
+    let desired = b.heading + b.wander;
+    b.wander += (Math.random() - 0.5) * 1.4 * dt;
+    b.wander = Math.max(-0.55, Math.min(0.55, b.wander));
+
+    if (b.mode === "cruise") {
+      b.cruiseLeft -= dt;
+      const margin = 110;
+      let ax = 0;
+      let ay = 0;
+      if (b.x < margin) ax += (margin - b.x) / margin;
+      if (b.x > vw - margin) ax -= (b.x - (vw - margin)) / margin;
+      if (b.y < margin) ay += (margin - b.y) / margin;
+      if (b.y > vh - margin) ay -= (b.y - (vh - margin)) / margin;
+      if (ax || ay) {
+        const avoid = Math.atan2(ay, ax);
+        const strength = Math.min(1, Math.hypot(ax, ay));
+        desired = b.heading + wrapAngle(avoid - b.heading) * strength;
+      }
+      if (b.cruiseLeft <= 0) {
+        b.mode = "leave";
+        b.exit = EDGES[Math.floor(Math.random() * EDGES.length)];
       }
     }
-    return best;
+
+    if (b.mode === "leave") {
+      const target = exitPoint(b.exit, b);
+      desired = Math.atan2(target.y - b.y, target.x - b.x);
+      if (fullyOff(b)) {
+        b.mode = "away";
+        b.wait = 1.2 + Math.random() * 2.2;
+        paint(b);
+        return;
+      }
+    }
+
+    if (b.mode === "enter") {
+      const inward = Math.atan2(vh * 0.5 - b.y, vw * 0.5 - b.x);
+      desired = inward;
+      if (wellInside(b)) {
+        b.mode = "cruise";
+        b.cruiseLeft = 7 + Math.random() * 9;
+        b.wander = 0;
+      }
+    }
+
+    const maxTurn = (b.mode === "leave" ? 1.5 : 1.15) * dt;
+    b.heading = wrapAngle(turnToward(b.heading, desired, maxTurn));
+    const pace = b.speed * (0.86 + 0.14 * Math.sin(b.age * 0.7 + b.phase));
+    b.x += Math.cos(b.heading) * pace * dt;
+    b.y += Math.sin(b.heading) * pace * dt;
+    paint(b);
   }
 
-  function seedButterfly(el) {
-    const side = el.classList.contains("path-from-br") ? "right" : "left";
-    const dur = durationSeconds(el);
-    const start = reducedMotion() ? onscreenFallback(el, side) : justOffscreenPct(el, side);
-    setDistance(el, start);
-    el.style.setProperty("--delay", `${-(start / 100) * dur}s`);
-    el.style.animation = "";
-    el.classList.add("is-seeded");
+  function stopFlight() {
+    cancelAnimationFrame(raf);
+    raf = 0;
+    lastTs = 0;
+    bugs = [];
   }
 
-  function seedAll() {
-    document.querySelectorAll(".butterfly-fly").forEach(seedButterfly);
+  function setupFlight() {
+    const els = [...document.querySelectorAll(".butterfly-fly")];
+    if (bugs.length && bugs.length === els.length && bugs.every((bug, i) => bug.el === els[i])) return;
+    stopFlight();
+    if (!els.length || reducedMotion()) {
+      els.forEach((el) => el.classList.remove("is-seeded"));
+      return;
+    }
+
+    bugs = els.map((el, i) => {
+      const size = parseFloat(getComputedStyle(el).getPropertyValue("--size")) || el.offsetWidth || 56;
+      const fromRight = el.classList.contains("path-from-br");
+      const placed = placeOff(fromRight ? "right" : "left", size);
+      const bug = {
+        el,
+        size,
+        x: placed.x,
+        y: placed.y,
+        heading: placed.heading,
+        wander: 0,
+        speed: i === 0 ? 78 : 68,
+        phase: i * 1.7,
+        age: 0,
+        mode: "enter",
+        cruiseLeft: 0,
+        exit: "left",
+        wait: 0,
+      };
+      paint(bug);
+      return bug;
+    });
+
+    const tick = (ts) => {
+      if (!lastTs) lastTs = ts;
+      const dt = Math.min((ts - lastTs) / 1000, 0.05);
+      lastTs = ts;
+      if (!document.documentElement.classList.contains("butterflies-paused")) {
+        for (const bug of bugs) step(bug, dt);
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
   }
 
-  document.addEventListener("astro:page-load", seedAll);
-  queueMicrotask(seedAll);
+  document.addEventListener("astro:page-load", setupFlight);
+  queueMicrotask(setupFlight);
 </script>
 
 <style>
   .butterfly-fly {
     position: fixed;
-    inset: 0;
+    left: 0;
+    top: 0;
     width: var(--size);
     height: var(--size);
     pointer-events: none;
-    z-index: 60; /* above sidebar (z-50) and mobile header (z-40) so they don't vanish under chrome */
-    overflow: visible;
-    offset-rotate: auto 90deg;
-    offset-distance: var(--start);
+    z-index: 60;
     opacity: 0;
+    will-change: transform;
   }
 
   .butterfly-fly.is-seeded {
@@ -119,88 +225,18 @@ const {
     width: 100%;
     height: 100%;
     transform-origin: 50% 50%;
-    animation:
-      flap 0.7s ease-in-out infinite,
-      drift 6s ease-in-out infinite;
-  }
-
-  .butterfly-fly:not(.path-wander):not(.path-from-br) {
-    offset-path: path(
-      "M -180  90
-       C  260 240,  720  80, 1160 180
-       S 1680 320,  2300  -60
-       C 1680 260, 1120 420,  460  60
-       S  -220 -140,  -260 120"
-    );
-    animation: roam var(--dur) linear var(--delay) infinite;
-  }
-
-  .butterfly-fly.path-wander {
-    offset-path: path(
-      "M  -80  520
-       C   140  700,  520 520,  940 560
-       S  1600 420,  2260 -120
-       C  1740   20, 1300 200,  780 160
-       S   100   60,  -260  200
-       C    60  360,  420 540,  960 620
-       S  1900 1000, 2800 1400"
-    );
-    animation: roam var(--dur) linear var(--delay) infinite;
-  }
-
-  /* Enters from the right; path starts far enough out for ultrawide screens. */
-  .butterfly-fly.path-from-br {
-    offset-path: path(
-      "M  4000  640
-       C  2200  640, 1600 650, 1380 660
-       C  1260  680, 1100 700,  980 660
-       S   360  520,  -240  460
-       C    80  360,  520 240,  980 260
-       S  1580  320,  2400  -80
-       C  2800  200, 3200  800, 3800 1500"
-    );
-    animation: roam var(--dur) linear var(--delay) infinite;
-  }
-
-  @keyframes roam {
-    from { offset-distance: 0%; }
-    to { offset-distance: 100%; }
+    animation: flap var(--flap, 0.55s) ease-in-out infinite;
   }
 
   @keyframes flap {
-    0%, 100% { transform: rotate(-2deg) scale(1.00); }
-    50%      { transform: rotate( 2deg) scale(1.04); }
-  }
-  @keyframes drift {
-    0%   { filter: drop-shadow(0 1px 0.8px rgba(0,0,0,.25)); transform: translateY( 0px) rotate(0deg); }
-    25%  { filter: drop-shadow(0 2px 1px   rgba(0,0,0,.22)); transform: translateY(-3px) rotate(-1deg); }
-    50%  { filter: drop-shadow(0 1px 0.8px rgba(0,0,0,.25)); transform: translateY( 1px) rotate(1deg); }
-    75%  { filter: drop-shadow(0 3px 1.2px rgba(0,0,0,.20)); transform: translateY(-2px) rotate(-0.8deg); }
-    100% { filter: drop-shadow(0 1px 0.8px rgba(0,0,0,.25)); transform: translateY( 0px) rotate(0deg); }
+    0%, 100% { transform: scaleX(1); }
+    50% { transform: scaleX(0.7); }
   }
 
   @media (max-width: 640px) {
-    .butterfly-fly { width: calc(var(--size) * 0.85); height: calc(var(--size) * 0.85); }
-    .butterfly-fly.path-wander {
-      offset-path: path(
-        "M -56 420
-         C  80 420, 220 300, 360 340
-         S 540 180,  820 -80
-         C 620  20, 420 140, 260 120
-         S  20  40, -100 180
-         C  80 260, 220 380, 420 420
-         S 780 640,  1100 900"
-      );
-    }
-    .butterfly-fly.path-from-br {
-      offset-path: path(
-        "M  720  420
-         C  560  480, 520 440, 360 380
-         S  140  300,  -60 240
-         C  100  180, 260 140, 420 160
-         S  640  220,  980 -40
-         C  1100  200, 1200 500, 1300 900"
-      );
+    .butterfly-fly {
+      width: calc(var(--size) * 0.85);
+      height: calc(var(--size) * 0.85);
     }
   }
 
@@ -213,6 +249,10 @@ const {
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .butterfly-fly, .butterfly-fly img { animation: none !important; }
+    .butterfly-fly,
+    .butterfly-fly img {
+      animation: none !important;
+      visibility: hidden;
+    }
   }
 </style>
