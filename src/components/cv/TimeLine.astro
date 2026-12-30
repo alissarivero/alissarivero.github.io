@@ -1,5 +1,7 @@
 ---
-const { title, subtitle, caption, answer, titleHref, captionHref, compact = false } = Astro.props;
+const { title, subtitle, caption, answer, titleHref, captionHref, compact = false, newTab = true } = Astro.props;
+const linkTarget = newTab ? "_blank" : undefined;
+const linkRel = newTab ? "noopener noreferrer" : undefined;
 const isQA = typeof answer === "string" && answer.length > 0;
 
 /** Escape then wrap Research-Questions keywords in timeline-line pink (#D4A6B2). */
@@ -31,8 +33,8 @@ function questionHtml(raw: string): string {
           {titleHref ? (
             <a
               href={titleHref}
-              target="_blank"
-              rel="noopener noreferrer"
+              target={linkTarget}
+              rel={linkRel}
               class="pl-1.5 tracking-[0.04em] underline decoration-white/30 underline-offset-4 hover:decoration-white/70 transition-colors"
               set:html={questionHtml(title)}
             />
@@ -51,8 +53,8 @@ function questionHtml(raw: string): string {
           {titleHref ? (
             <a
               href={titleHref}
-              target="_blank"
-              rel="noopener noreferrer"
+              target={linkTarget}
+              rel={linkRel}
               class="underline decoration-[#D4A6B2]/60 underline-offset-4 hover:decoration-[#E7D6DC] hover:text-[#E7D6DC] transition-colors"
             >
               {title}

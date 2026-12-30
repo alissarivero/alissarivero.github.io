@@ -1,31 +1,6 @@
 ---
 import BaseLayout from "../layouts/BaseLayout.astro";
 import TimeLineElement from "../components/cv/TimeLine.astro";
-
-const skillBuilding = [
-  {
-    title: "Creating a Personal Website",
-    href: "https://canva.link/bxtwqgoknl8bdjb",
-    caption: "https://github.com/alissarivero/personal-website-template",
-    captionHref: "https://github.com/alissarivero/personal-website-template",
-  },
-  {
-    title: "Identifying a Research Question",
-    href: "https://canva.link/1ruzgydixp1gkhq",
-  },
-  {
-    title: "Research Talks & Posters",
-    href: "https://canva.link/p0bd72401l6pbsf",
-  },
-  {
-    title: "Data Analysis",
-    href: "https://canva.link/fo4bfy7xesrhuhv",
-  },
-  {
-    title: "Vibe Coding & Computational Modeling",
-    href: "https://canva.link/gwa7qh3efgr3ute",
-  },
-];
 ---
 
 <BaseLayout title="Resources" sideBarActiveItemID="resources">
@@ -40,21 +15,20 @@ const skillBuilding = [
     <section class="px-4 md:px-10 xl:px-16 mb-12">
       <h2 class="text-3xl font-bold text-white mb-2">Skill-building</h2>
       <p class="text-base text-white/70 mb-6 max-w-3xl">
-        Slide decks and workshops for building research and technical skills.
+        Guides and workshops for building research and technical skills.
       </p>
 
-      <div class="time-line-container grid gap-1 max-w-4xl">
-        {
-          skillBuilding.map((item) => (
-            <TimeLineElement
-              title={item.title}
-              titleHref={item.href}
-              caption={item.caption}
-              captionHref={item.captionHref}
-              compact
-            />
-          ))
-        }
+      <div class="time-line-container grid gap-4 max-w-4xl">
+        <TimeLineElement
+          title="Creating a personal website in under 30 minutes"
+          titleHref="https://dibsmethodsmeetings.github.io/personal-website/"
+        />
+        <TimeLineElement
+          title="Psych Stats Academy"
+          titleHref="/psychstats/"
+          subtitle="A free online resource that makes the statistics psychologists use more accessible. No statistical knowledge or experience in R required."
+          newTab={false}
+        />
       </div>
     </section>
 
@@ -76,6 +50,10 @@ const skillBuilding = [
         <TimeLineElement
           title="Undergraduate Research Opportunities Program (UROP)"
           subtitle="We connect local students from non-R1 universities with research opportunities at Duke."
+        />
+        <TimeLineElement
+          title="PhiD Interview Preparation (PIP) Workshop"
+          subtitle="Informational session to increase equity in access to interview prep."
         />
       </div>
     </section>
