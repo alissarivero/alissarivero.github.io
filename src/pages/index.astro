@@ -7,10 +7,21 @@ import createSlug from "../lib/createSlug"
 const posts = (await getCollection("blog")).sort((a, b) => b.data.pubDate.valueOf() - a.data.pubDate.valueOf());
 
 const last_posts = posts.slice(0, 3);
+
+const websites = [
+  {
+    name: "Mind & Culture Lab",
+    href: "https://mindandculturelab.github.io/",
+    previews: [
+      { title: "Explore our data", href: "https://mindandculturelab.github.io/data/", preview: "https://mindandculturelab.github.io/data/" },
+      { title: "Experience our tasks in 3D", href: "https://mindandculturelab.github.io/tasks/", preview: "https://mindandculturelab.github.io/tasks/#task-simulation" },
+    ],
+  },
+];
 ---
 
 <BaseLayout sideBarActiveItemID="home">
-  <div class="pb-12 mt-2">
+  <div class="home-intro pb-12 mt-2">
     <div class="text-xl py-1"></div>
 
     <div class="flex justify-center py-0">
@@ -57,5 +68,165 @@ const last_posts = posts.slice(0, 3);
 
 
     </div>
+    </div>
   </div>
+
+  <section class="websites-panel" aria-labelledby="websites-title">
+    <h2 id="websites-title">Websites I've built</h2>
+    {websites.map((site) => (
+      <article class="website-entry">
+        <h3>
+          <a href={site.href} target="_blank" rel="noopener noreferrer">{site.name}</a>
+        </h3>
+        <div class="preview-grid">
+          {site.previews.map((preview) => (
+            <div class="preview-card">
+              <a class="preview-title" href={preview.href} target="_blank" rel="noopener noreferrer">{preview.title}</a>
+              <div class="site-preview">
+                <iframe
+                  data-src={preview.preview}
+                  title={`${preview.title} preview`}
+                  tabindex="-1"
+                  loading="lazy"
+                ></iframe>
+              </div>
+            </div>
+          ))}
+        </div>
+      </article>
+    ))}
+  </section>
 </BaseLayout>
+
+<script>
+  function loadSitePreviews() {
+    const frames = document.querySelectorAll<HTMLIFrameElement>(".site-preview iframe[data-src]");
+    if (!frames.length) return;
+
+    const load = (frame: HTMLIFrameElement) => {
+      const src = frame.dataset.src;
+      if (!src || frame.src) return;
+      frame.src = src;
+    };
+
+    if (!("IntersectionObserver" in window)) {
+      frames.forEach(load);
+      return;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const frame = entry.target as HTMLIFrameElement;
+        load(frame);
+        observer.unobserve(frame);
+      }
+    }, { rootMargin: "240px 0px" });
+
+    frames.forEach((frame) => observer.observe(frame));
+  }
+
+  function fitSitePreviews() {
+    document.querySelectorAll<HTMLElement>(".site-preview").forEach((frame) => {
+      const iframe = frame.querySelector("iframe");
+      if (!iframe) return;
+      const scale = frame.clientWidth / 1280;
+      iframe.style.transform = `scale(${scale})`;
+    });
+  }
+
+  document.addEventListener("astro:page-load", () => {
+    loadSitePreviews();
+    fitSitePreviews();
+  });
+  loadSitePreviews();
+  fitSitePreviews();
+  window.addEventListener("resize", fitSitePreviews);
+</script>
+
+<style>
+  .home-intro {
+    min-height: 100svh;
+  }
+
+  .websites-panel {
+    margin: 0 -1.5rem -3rem;
+    padding: 2.5rem 1.5rem 3rem;
+    background: #fff;
+    color: #1c1c1c;
+  }
+
+  .websites-panel h2 {
+    margin: 0 0 1.25rem;
+    font-size: 1.75rem;
+    line-height: 1.2;
+    color: #1c1c1c;
+  }
+
+  .website-entry h3 {
+    margin: 0 0 1rem;
+    font-size: 1.2rem;
+    color: #1c1c1c;
+  }
+
+  .website-entry a {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .website-entry h3 a:hover,
+  .preview-title:hover {
+    text-decoration: underline;
+  }
+
+  .preview-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1.25rem;
+  }
+
+  .preview-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    min-width: 0;
+    color: inherit;
+  }
+
+  .preview-title {
+    font-weight: 650;
+  }
+
+  .site-preview {
+    position: relative;
+    display: block;
+    height: 420px;
+    overflow: hidden;
+    border: 1px solid #e4e0d8;
+    border-radius: 14px;
+    background: #f7f4ee;
+  }
+
+  .site-preview iframe {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 860px;
+    border: 0;
+    transform: scale(0.42);
+    transform-origin: top left;
+    pointer-events: none;
+    background: #fff;
+  }
+
+  @media (max-width: 800px) {
+    .preview-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .site-preview {
+      height: 360px;
+    }
+  }
+</style>
