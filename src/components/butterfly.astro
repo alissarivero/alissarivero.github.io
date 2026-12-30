@@ -9,14 +9,12 @@ const {
 
 <div
   class={`butterfly-fly ${extraClass}`}
-  style={`--size:${size}px; --flap:${extraClass === "path-from-br" ? "0.62s" : "0.52s"};`}
+  style={`--size:${size}px; --flap:${extraClass === "path-from-br" ? "0.38s" : "0.34s"};`}
 >
   <img src="/butterfly.png" alt="" aria-hidden="true" width="56" height="56" decoding="sync" fetchpriority="high" />
 </div>
 
 <script>
-  const EDGES = ["left", "right", "top", "bottom"];
-
   let raf = 0;
   let bugs = [];
   let lastTs = 0;
@@ -38,90 +36,162 @@ const {
     return heading + delta;
   }
 
+  function spriteReach(size) {
+    // Rotated square sprite: keep the full diagonal on screen.
+    return size * 0.72;
+  }
+
+  function headerClearance() {
+    const header = document.querySelector(".drawer-content .navbar");
+    if (!header) return 0;
+    const rect = header.getBoundingClientRect();
+    if (rect.height < 8 || rect.bottom <= 0) return 0;
+    return rect.bottom;
+  }
+
+  function grassCeiling() {
+    const grass = document.querySelector('img[alt="Grass illustration"]');
+    if (!grass) return window.innerHeight;
+    const top = grass.getBoundingClientRect().top;
+    if (top < 48 || top > window.innerHeight + 24) return window.innerHeight;
+    return top;
+  }
+
+  function verticalBand(size) {
+    const vh = window.innerHeight;
+    const reach = spriteReach(size);
+    const top = Math.max(reach + 8, headerClearance() + reach + 4);
+    const ground = grassCeiling();
+    let bottom = Math.min(vh - reach - 8, ground - reach - 6);
+    if (bottom < top + 64) bottom = Math.min(vh - reach - 8, top + 64);
+    return { top, bottom: Math.max(top + 48, bottom) };
+  }
+
   function placeOff(edge, size) {
     const vw = window.innerWidth;
-    const vh = window.innerHeight;
     const pad = size + 28;
-    const along = 0.22 + Math.random() * 0.56;
-    if (edge === "left") return { x: -pad, y: vh * along, heading: (Math.random() - 0.5) * 0.5 };
-    if (edge === "right") return { x: vw + pad, y: vh * along, heading: Math.PI + (Math.random() - 0.5) * 0.5 };
-    if (edge === "top") return { x: vw * along, y: -pad, heading: Math.PI / 2 + (Math.random() - 0.5) * 0.5 };
-    return { x: vw * along, y: vh + pad, heading: -Math.PI / 2 + (Math.random() - 0.5) * 0.5 };
+    const band = verticalBand(size);
+    const y = band.top + Math.random() * (band.bottom - band.top);
+    if (edge === "right") return { x: vw + pad, y, heading: Math.PI + (Math.random() - 0.5) * 0.16, dir: -1 };
+    return { x: -pad, y, heading: (Math.random() - 0.5) * 0.16, dir: 1 };
   }
 
   function fullyOff(b) {
     const m = b.size * 0.55;
-    return b.x < -m || b.x > window.innerWidth + m || b.y < -m || b.y > window.innerHeight + m;
+    return b.x < -m || b.x > window.innerWidth + m;
   }
 
   function wellInside(b) {
-    const inset = Math.min(90, window.innerWidth * 0.18, window.innerHeight * 0.18);
-    return b.x > inset && b.x < window.innerWidth - inset && b.y > inset && b.y < window.innerHeight - inset;
+    const insetX = Math.min(90, window.innerWidth * 0.18);
+    const band = verticalBand(b.size);
+    return b.x > insetX && b.x < window.innerWidth - insetX && b.y > band.top && b.y < band.bottom;
   }
 
   function exitPoint(edge, b) {
     const vw = window.innerWidth;
-    const vh = window.innerHeight;
     const pad = b.size + 40;
-    if (edge === "left") return { x: -pad, y: Math.min(vh - 40, Math.max(40, b.y)) };
-    if (edge === "right") return { x: vw + pad, y: Math.min(vh - 40, Math.max(40, b.y)) };
-    if (edge === "top") return { x: Math.min(vw - 40, Math.max(40, b.x)), y: -pad };
-    return { x: Math.min(vw - 40, Math.max(40, b.x)), y: vh + pad };
+    const band = verticalBand(b.size);
+    const y = Math.min(band.bottom, Math.max(band.top, b.y));
+    if (edge === "right") return { x: vw + pad, y };
+    return { x: -pad, y };
+  }
+
+  function pickCruiseTarget(b) {
+    const vw = window.innerWidth;
+    const band = verticalBand(b.size);
+    const ahead = 190 + Math.random() * 140;
+    b.tx = b.x + b.dir * ahead;
+    const mid = (band.top + band.bottom) * 0.5;
+    const drift = (Math.random() - 0.5) * Math.min(96, (band.bottom - band.top) * 0.5);
+    b.ty = Math.min(band.bottom, Math.max(band.top, b.y * 0.35 + mid * 0.65 + drift));
+    if ((b.dir > 0 && b.tx > vw - 70) || (b.dir < 0 && b.tx < 70)) {
+      b.mode = "leave";
+      b.exit = b.dir > 0 ? "right" : "left";
+    }
+  }
+
+  function steerFromEdges(b, desired) {
+    const band = verticalBand(b.size);
+    const room = Math.max(28, (band.bottom - band.top) * 0.2);
+    const flyingRight = Math.cos(desired) >= 0;
+    if (b.y < band.top + room) {
+      const t = Math.min(1, Math.max(0, (band.top + room - b.y) / room));
+      const down = flyingRight ? 0.38 : Math.PI - 0.38;
+      return desired + wrapAngle(down - desired) * t;
+    }
+    if (b.y > band.bottom - room) {
+      const t = Math.min(1, Math.max(0, (b.y - (band.bottom - room)) / room));
+      const up = flyingRight ? -0.38 : Math.PI + 0.38;
+      return desired + wrapAngle(up - desired) * t;
+    }
+    return desired;
+  }
+
+  function clampVertical(b) {
+    const band = verticalBand(b.size);
+    if (b.y < band.top) {
+      b.y = band.top;
+      if (Math.sin(b.heading) < 0) b.heading = Math.abs(b.heading) * 0.28;
+    } else if (b.y > band.bottom) {
+      b.y = band.bottom;
+      if (Math.sin(b.heading) > 0) b.heading = -Math.abs(b.heading) * 0.28;
+    }
   }
 
   function paint(b) {
-    const bob = Math.sin(b.age * 2.1 + b.phase) * 4;
+    const bob = Math.sin(b.age * 1.55 + b.phase) * 2;
+    const band = verticalBand(b.size);
+    const y = Math.min(band.bottom, Math.max(band.top, b.y + bob));
     // The sprite faces up, so add a quarter turn to match the heading.
-    b.el.style.transform = `translate3d(${b.x}px, ${b.y + bob}px, 0) translate(-50%, -50%) rotate(${b.heading + Math.PI / 2}rad)`;
+    b.el.style.transform = `translate3d(${b.x}px, ${y}px, 0) translate(-50%, -50%) rotate(${b.heading + Math.PI / 2}rad)`;
     b.el.classList.toggle("is-seeded", b.mode !== "away");
   }
 
   function step(b, dt) {
     b.age += dt;
     const vw = window.innerWidth;
-    const vh = window.innerHeight;
 
     if (b.mode === "away") {
       b.wait -= dt;
       if (b.wait <= 0) {
-        const edge = EDGES[Math.floor(Math.random() * EDGES.length)];
+        const edge = Math.random() < 0.5 ? "left" : "right";
         const placed = placeOff(edge, b.size);
         b.x = placed.x;
         b.y = placed.y;
         b.heading = placed.heading;
+        b.dir = placed.dir;
         b.mode = "enter";
       }
       paint(b);
       return;
     }
 
-    let desired = b.heading + b.wander;
-    b.wander += (Math.random() - 0.5) * 1.4 * dt;
-    b.wander = Math.max(-0.55, Math.min(0.55, b.wander));
+    let desired = b.heading;
 
     if (b.mode === "cruise") {
       b.cruiseLeft -= dt;
-      const margin = 110;
-      let ax = 0;
-      let ay = 0;
-      if (b.x < margin) ax += (margin - b.x) / margin;
-      if (b.x > vw - margin) ax -= (b.x - (vw - margin)) / margin;
-      if (b.y < margin) ay += (margin - b.y) / margin;
-      if (b.y > vh - margin) ay -= (b.y - (vh - margin)) / margin;
-      if (ax || ay) {
-        const avoid = Math.atan2(ay, ax);
-        const strength = Math.min(1, Math.hypot(ax, ay));
-        desired = b.heading + wrapAngle(avoid - b.heading) * strength;
+      b.retargetIn -= dt;
+      const dist = Math.hypot(b.tx - b.x, b.ty - b.y);
+      if (b.retargetIn <= 0 || dist < 52) {
+        pickCruiseTarget(b);
+        b.retargetIn = 4.2 + Math.random() * 2.6;
       }
-      if (b.cruiseLeft <= 0) {
-        b.mode = "leave";
-        b.exit = EDGES[Math.floor(Math.random() * EDGES.length)];
+      if (b.mode === "cruise") {
+        desired = Math.atan2(b.ty - b.y, b.tx - b.x);
+        desired += Math.sin(b.age * 0.58 + b.phase) * 0.28;
+        desired = steerFromEdges(b, desired);
+        const nearFarEdge = (b.dir > 0 && b.x > vw - 86) || (b.dir < 0 && b.x < 86);
+        if (b.cruiseLeft <= 0 || nearFarEdge) {
+          b.mode = "leave";
+          b.exit = b.dir > 0 ? "right" : "left";
+        }
       }
     }
 
     if (b.mode === "leave") {
       const target = exitPoint(b.exit, b);
       desired = Math.atan2(target.y - b.y, target.x - b.x);
+      desired = steerFromEdges(b, desired);
       if (fullyOff(b)) {
         b.mode = "away";
         b.wait = 1.2 + Math.random() * 2.2;
@@ -131,20 +201,24 @@ const {
     }
 
     if (b.mode === "enter") {
-      const inward = Math.atan2(vh * 0.5 - b.y, vw * 0.5 - b.x);
-      desired = inward;
+      const band = verticalBand(b.size);
+      const aimY = Math.min(band.bottom, Math.max(band.top, b.y));
+      desired = Math.atan2(aimY - b.y, (b.dir > 0 ? 1 : -1) * 220);
+      desired = steerFromEdges(b, desired);
       if (wellInside(b)) {
         b.mode = "cruise";
-        b.cruiseLeft = 7 + Math.random() * 9;
-        b.wander = 0;
+        b.cruiseLeft = 9 + Math.random() * 7;
+        pickCruiseTarget(b);
+        b.retargetIn = 4 + Math.random() * 2.2;
       }
     }
 
-    const maxTurn = (b.mode === "leave" ? 1.5 : 1.15) * dt;
+    const maxTurn = (b.mode === "leave" ? 0.72 : 0.42) * dt;
     b.heading = wrapAngle(turnToward(b.heading, desired, maxTurn));
-    const pace = b.speed * (0.86 + 0.14 * Math.sin(b.age * 0.7 + b.phase));
+    const pace = b.speed * (0.92 + 0.08 * Math.sin(b.age * 0.5 + b.phase));
     b.x += Math.cos(b.heading) * pace * dt;
     b.y += Math.sin(b.heading) * pace * dt;
+    clampVertical(b);
     paint(b);
   }
 
@@ -174,13 +248,16 @@ const {
         x: placed.x,
         y: placed.y,
         heading: placed.heading,
-        wander: 0,
-        speed: i === 0 ? 78 : 68,
+        dir: placed.dir,
+        speed: i === 0 ? 72 : 62,
         phase: i * 1.7,
         age: 0,
         mode: "enter",
         cruiseLeft: 0,
-        exit: "left",
+        retargetIn: 0,
+        tx: 0,
+        ty: 0,
+        exit: fromRight ? "left" : "right",
         wait: 0,
       };
       paint(bug);
@@ -225,12 +302,14 @@ const {
     width: 100%;
     height: 100%;
     transform-origin: 50% 50%;
-    animation: flap var(--flap, 0.55s) ease-in-out infinite;
+    animation: flap var(--flap, 0.36s) ease-in-out infinite;
   }
 
   @keyframes flap {
-    0%, 100% { transform: scaleX(1); }
-    50% { transform: scaleX(0.7); }
+    0%, 100% { transform: scaleX(1) scaleY(1); }
+    22% { transform: scaleX(0.62) scaleY(1.02); }
+    50% { transform: scaleX(0.18) scaleY(1.05); }
+    78% { transform: scaleX(0.62) scaleY(1.02); }
   }
 
   @media (max-width: 640px) {
