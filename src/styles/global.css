@@ -10,6 +10,12 @@ body {
   line-height: 1.4;
 }
 
+body:not(.psych-shell) h1,
+body:not(.psych-shell) h2,
+body:not(.psych-shell) h3 {
+  color: #fff;
+}
+
 /* ----------------------------
    MENU & DROPDOWN STYLING FIX
    ---------------------------- */
