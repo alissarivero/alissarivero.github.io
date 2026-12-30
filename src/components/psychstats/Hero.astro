@@ -50,7 +50,7 @@
     observer.observe(canvas);
 
     function plotBox(width: number, height: number) {
-      return { l: 54, r: width - 28, t: 28, b: height - 36 };
+      return { l: 46, r: width - 28, t: 28, b: height - 36 };
     }
 
     function frame(now: number) {
@@ -131,8 +131,15 @@
     ctx.stroke();
     ctx.fillStyle = "rgba(22,22,22,0.45)";
     ctx.font = "700 12px Nunito, ui-sans-serif, sans-serif";
-    ctx.fillText("outcome", 8, box.t + 12);
+    ctx.save();
+    ctx.translate(16, (box.t + box.b) / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("outcome", 0, 0);
+    ctx.restore();
     ctx.textAlign = "right";
+    ctx.textBaseline = "alphabetic";
     ctx.fillText("predictor", box.r, box.b + 22);
     ctx.restore();
 

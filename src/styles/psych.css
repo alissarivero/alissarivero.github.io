@@ -163,15 +163,19 @@
   margin: 0.35rem 0 1.1rem;
 }
 
-.start-course {
+.start-course,
+.psych-shell button.start-course {
   display: inline-block;
   margin: 0;
   background: #00539B;
   color: #fff;
   text-decoration: none;
+  border: 0;
   border-radius: 999px;
   padding: 0.7rem 1.25rem;
   font-weight: 750;
+  font-size: inherit;
+  cursor: pointer;
 }
 
 .psych-shell button.topic-search {
@@ -184,6 +188,32 @@
 
 .psych-shell button.topic-search:hover {
   background: #eef4fb;
+}
+
+.home-preview-search {
+  display: none;
+}
+
+html.home-preview .home-preview-search {
+  display: inline-block;
+}
+
+html.home-preview .psych-top,
+html.home-preview .edge-pattern,
+html.home-preview .psych-footer,
+html.home-preview .course-material,
+html.home-preview .welcome h1,
+html.home-preview .welcome > p {
+  display: none !important;
+}
+
+html.home-preview .psych-frame {
+  padding-top: 1.4rem;
+  padding-bottom: 1.4rem;
+}
+
+html.home-preview .welcome {
+  margin-bottom: 0.9rem;
 }
 
 .topic-search-form[hidden] {
@@ -303,7 +333,8 @@
   display: none;
 }
 
-.welcome a.start-course {
+.welcome a.start-course,
+.welcome button.start-course {
   color: #fff;
 }
 
@@ -602,7 +633,7 @@
 
 .edge-pattern {
   width: 100%;
-  height: 140px;
+  height: 48px;
   overflow: hidden;
   pointer-events: none;
 }
@@ -1410,7 +1441,7 @@
   }
 
   .edge-pattern {
-    height: 110px;
+    height: 36px;
   }
 
   .psych-frame {
