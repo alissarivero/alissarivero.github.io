@@ -14,6 +14,14 @@ const websites = [
     href: "https://mindandculturelab.github.io/",
     preview: "https://mindandculturelab.github.io/",
     crop: { x: 72, y: 258, width: 1136, height: 458 },
+    external: true,
+  },
+  {
+    name: "Psych Stats Academy",
+    href: "/psychstats/",
+    preview: "/psychstats/",
+    crop: { x: 200, y: 90, width: 880, height: 680 },
+    external: false,
   },
 ];
 ---
@@ -74,7 +82,12 @@ const websites = [
     <div class="website-list">
       {websites.map((site) => (
         <article class="website-entry">
-          <a class="website-card" href={site.href} target="_blank" rel="noopener noreferrer">
+          <a
+            class="website-card"
+            href={site.href}
+            target={site.external ? "_blank" : undefined}
+            rel={site.external ? "noopener noreferrer" : undefined}
+          >
             <div class="website-meta">
               <h3>
                 {site.name}
